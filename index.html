@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Promotion HM | Smart Store</title>
+    <style>
+        :root { --orange: #ff6600; --dark: #212121; --gray: #757575; --bg: #f4f4f4; --white: #ffffff; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: var(--dark); overflow-x: hidden; }
+
+        .hidden { display: none !important; }
+        header { background: var(--white); padding: 10px 15px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .nav-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .logo { font-size: 1.4rem; font-weight: bold; color: var(--orange); text-decoration: none; }
+        .search-container input { width: 100%; padding: 10px 15px; border: 1.5px solid #ddd; border-radius: 8px; outline: none; }
+
+        .categories { display: flex; overflow-x: auto; padding: 10px 15px; gap: 10px; background: var(--white); scrollbar-width: none; }
+        .cat-btn { padding: 6px 15px; background: #eee; border-radius: 20px; font-size: 0.85rem; white-space: nowrap; cursor: pointer; border: none; }
+        .cat-btn.active { background: var(--orange); color: white; }
+
+        .section-title { padding: 15px 15px 5px; font-size: 1.1rem; font-weight: bold; }
+        .product-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; }
+        
+        .product-card { 
+            background: var(--white); 
+            border-radius: 8px; 
+            overflow: hidden; 
+            position: relative; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05); 
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        
+        .badge { position: absolute; top: 8px; left: 8px; background: var(--orange); color: white; font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; z-index: 2; }
+        .card-img { width: 100%; aspect-ratio: 1/1; object-fit: cover; }
+        .card-info { padding: 10px; }
+        .card-title { font-size: 0.9rem; height: 38px; overflow: hidden; margin-bottom: 5px; color: var(--dark); }
+        .card-price { color: var(--orange); font-weight: bold; }
+        .card-old-price { text-decoration: line-through; color: var(--gray); font-size: 0.8rem; margin-left: 5px; }
+
+        .card-btn {
+            width: 100%;
+            background: var(--orange);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-top: 10px;
+            cursor: pointer;
+            display: block;
+            text-align: center;
+        }
+        .card-btn:active { background: #e65c00; transform: scale(0.98); }
+
+        #detail-view { background: var(--white); min-height: 100vh; position: fixed; top: 0; left: 0; width: 100%; z-index: 200; overflow-y: auto; padding-bottom: 80px; }
+        .back-btn { position: absolute; top: 15px; left: 15px; z-index: 210; background: rgba(0,0,0,0.5); color: white; border: none; width: 35px; height: 35px; border-radius: 50%; cursor: pointer; }
+        
+        .slider-container { width: 100%; aspect-ratio: 1/1; position: relative; overflow: hidden; background: #fff; }
+        .slider-wrapper { display: flex; transition: transform 0.3s ease-out; height: 100%; }
+        
+        /* FIXED: Added flex: 0 0 100% to stop side images from peeking into the frame */
+        .slider-item { flex: 0 0 100%; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .slider-item img { width: 100%; height: 100%; object-fit: contain; }
+        
+        .slider-dots { position: absolute; bottom: 15px; width: 100%; display: flex; justify-content: center; gap: 6px; }
+        .dot { width: 8px; height: 8px; background: rgba(0,0,0,0.2); border-radius: 50%; }
+        .dot.active { background: var(--orange); width: 20px; border-radius: 10px; }
+
+        .detail-content { padding: 20px; }
+        .sticky-footer { position: fixed; bottom: 0; width: 100%; background: white; padding: 12px 15px; border-top: 1px solid #eee; display: flex; gap: 10px; z-index: 220; }
+        .order-btn { flex: 1; background: var(--orange); color: white; border: none; padding: 15px; border-radius: 8px; font-weight: bold; cursor: pointer;}
+
+        #loader { position: fixed; inset: 0; background: white; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+        .spinner { width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid var(--orange); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 10px;}
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner" id="spin-icon"></div>
+        <p id="loader-text">Loading Store...</p>
+    </div>
+
+    <div id="home-view">
+        <header>
+            <div class="nav-top">
+                <a href="#" class="logo">Promotion HM</a>
+            </div>
+            <div class="search-container">
+                <input type="text" id="search-input" placeholder="Search products..." oninput="handleSearch()">
+            </div>
+        </header>
+        <div class="categories" id="cat-list"></div>
+        <div id="featured-section" class="hidden">
+            <div class="section-title">Featured Products</div>
+            <div class="product-grid" id="featured-grid"></div>
+        </div>
+        <div class="section-title">All Products</div>
+        <div class="product-grid" id="main-grid"></div>
+    </div>
+
+    <div id="detail-view" class="hidden">
+        <button class="back-btn" onclick="closeProduct()">✕</button>
+        <div id="detail-render"></div>
+        <div class="sticky-footer">
+            <button class="order-btn" id="order-cta">ORDER NOW</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, onValue, update, increment } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAMfKJpclJI248V_al8TO3SMq7HAoJP6Lw",
+            authDomain: "affiliate-landing-page-87323.firebaseapp.com",
+            databaseURL: "https://affiliate-landing-page-87323-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "affiliate-landing-page-87323",
+            storageBucket: "affiliate-landing-page-87323.firebasestorage.app",
+            messagingSenderId: "1034449791071",
+            appId: "1:1034449791071:web:93fc765287b97b9e7293ea"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app, firebaseConfig.databaseURL);
+        
+        let allProducts = [];
+        let slideIdx = 0;
+
+        onValue(ref(db, 'products'), (snapshot) => {
+            const data = snapshot.val();
+            allProducts = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })) : [];
+            try {
+                renderCategories();
+                renderGrid(allProducts);
+                document.getElementById('loader').style.display = 'none';
+                checkRoute();
+            } catch (e) { document.getElementById('loader').style.display = 'none'; }
+        });
+
+        function renderGrid(products) {
+            const mainGrid = document.getElementById('main-grid');
+            const featGrid = document.getElementById('featured-grid');
+            const featured = products.filter(p => p.featured);
+            
+            const html = (list) => list.map(p => {
+                let imagesArr = p.images ? Object.values(p.images).filter(img => img && img.trim() !== '') : [];
+                const imgUrl = imagesArr.length > 0 ? imagesArr[0] : 'https://via.placeholder.com/300?text=No+Image';
+                const discount = (p.fakePrice && p.discountPrice) ? Math.round(((p.fakePrice-p.discountPrice)/p.fakePrice)*100) : 0;
+                
+                return `
+                <div class="product-card" onclick="setRoute('${p.id}')">
+                    <div class="badge">-${discount}%</div>
+                    <img src="${imgUrl}" class="card-img" loading="lazy">
+                    <div class="card-info">
+                        <div class="card-title">${p.name || 'Product'}</div>
+                        <span class="card-price">Rs. ${p.discountPrice || 0}</span>
+                        <span class="card-old-price">Rs. ${p.fakePrice || 0}</span>
+                        <button class="card-btn" onclick="event.stopPropagation(); setRoute('${p.id}')">Buy Now</button>
+                    </div>
+                </div>`;
+            }).join('');
+
+            mainGrid.innerHTML = html(products) || "<p style='padding:20px'>No products found.</p>";
+            featGrid.innerHTML = html(featured);
+            document.getElementById('featured-section').classList.toggle('hidden', featured.length === 0);
+        }
+
+        window.setRoute = (id) => {
+            try {
+                const url = new URL(window.location);
+                url.searchParams.set('product', id);
+                window.history.pushState({}, '', url);
+            } catch (error) {
+                console.warn("Browser blocked URL change. Opening product directly.");
+            }
+            openProduct(id);
+        };
+
+        async function openProduct(id) {
+            const p = allProducts.find(x => x.id === id);
+            if (!p) return;
+            slideIdx = 0;
+            
+            let imagesArray = p.images ? Object.values(p.images).filter(img => img && img.trim() !== '') : [];
+            if(imagesArray.length === 0) imagesArray = ['https://via.placeholder.com/400?text=No+Image'];
+
+            const renderArea = document.getElementById('detail-render');
+            renderArea.innerHTML = `
+                <div class="slider-container">
+                    <div class="slider-wrapper">
+                        ${imagesArray.map(img => `<div class="slider-item"><img src="${img}"></div>`).join('')}
+                    </div>
+                    <div class="slider-dots">
+                        ${imagesArray.map((_, i) => `<div class="dot ${i===0?'active':''}"></div>`).join('')}
+                    </div>
+                </div>
+                <div class="detail-content">
+                    <h1 style="font-size:1.2rem">${p.name || 'Product'}</h1>
+                    <p style="color:var(--orange); font-size:1.5rem; font-weight:bold">Rs. ${p.discountPrice || 0}</p>
+                    <p style="color:var(--gray); text-decoration:line-through">Rs. ${p.fakePrice || 0}</p>
+                    <p style="margin-top:15px; line-height:1.6">${p.description || ''}</p>
+                </div>`;
+
+            document.getElementById('order-cta').onclick = () => {
+                update(ref(db, `products/${id}`), { clicks: increment(1) });
+                window.location.href = p.affiliateLink || '#';
+            };
+            document.getElementById('detail-view').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            initSlider();
+        }
+
+        function initSlider() {
+            const wrapper = document.querySelector('.slider-wrapper');
+            const dots = document.querySelectorAll('.dot');
+            if(!wrapper) return;
+            let startX = 0;
+            wrapper.ontouchstart = e => startX = e.touches[0].clientX;
+            wrapper.ontouchend = e => {
+                let diff = startX - e.changedTouches[0].clientX;
+                if (Math.abs(diff) > 50) {
+                    const total = wrapper.children.length;
+                    if(total <= 1) return;
+                    slideIdx = (slideIdx + (diff > 0 ? 1 : -1) + total) % total;
+                    wrapper.style.transform = `translateX(-${slideIdx * 100}%)`;
+                    dots.forEach((d, i) => d.classList.toggle('active', i === slideIdx));
+                }
+            };
+        }
+
+        window.closeProduct = () => {
+            try {
+                const url = new URL(window.location);
+                url.searchParams.delete('product');
+                window.history.pushState({}, '', url);
+            } catch (error) {}
+            
+            document.getElementById('detail-view').classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        };
+
+        window.filterCat = (cat, btn) => {
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+            if(btn) btn.classList.add('active');
+            renderGrid(cat === 'All' ? allProducts : allProducts.filter(p => p.category === cat));
+        };
+
+        window.handleSearch = () => {
+            const q = document.getElementById('search-input').value.toLowerCase();
+            renderGrid(allProducts.filter(p => (p.name || "").toLowerCase().includes(q)));
+        };
+
+        function renderCategories() {
+            if(allProducts.length === 0) return;
+            const cats = ['All', ...new Set(allProducts.map(p => p.category || 'Uncategorized'))];
+            document.getElementById('cat-list').innerHTML = cats.map(c => 
+                `<button class="cat-btn" onclick="filterCat('${c}', this)">${c}</button>`
+            ).join('');
+        }
+
+        function checkRoute() {
+            try {
+                const pid = new URLSearchParams(window.location.search).get('product');
+                if (pid) openProduct(pid);
+            } catch(e) {}
+        }
+
+        window.onpopstate = () => {
+            try {
+                if(!new URLSearchParams(window.location.search).get('product')) closeProduct();
+                else checkRoute();
+            } catch(e) {
+                closeProduct();
+            }
+        };
+    </script>
+</body>
+</html>
